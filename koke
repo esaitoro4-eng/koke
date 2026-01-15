@@ -1,0 +1,209 @@
+ocal Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "🎯 Head Lock Aimbot",
+    LoadingTitle = "Aimbot Universal",
+    LoadingSubtitle = "Instant Lock | Head Only",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "HeadLockAimbot",
+        FileName = "Config"
+    },
+    KeySystem = false
+})
+
+local AimTab   = Window:CreateTab("🎯 Aimbot")
+local ColorTab = Window:CreateTab("🎨 Colores")
+
+-- =========================
+-- SERVICES
+-- =========================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+
+local LP = Players.LocalPlayer
+local Char = LP.Character or LP.CharacterAdded:Wait()
+
+-- =========================
+-- CONFIG
+-- =========================
+local Enabled = false
+local ToggleKey = Enum.KeyCode.Z
+local AimStrength = 0.92 -- MUY FIJO
+local FOV = 200
+local Rainbow = false
+
+-- COLOR REAL (ARREGLADO)
+local FOVColor = Color3.fromRGB(255, 0, 0)
+
+-- =========================
+-- FOV CIRCLE
+-- =========================
+local Circle = Drawing.new("Circle")
+Circle.Visible = true
+Circle.Filled = false
+Circle.NumSides = 160
+Circle.Thickness = 2
+
+-- =========================
+-- SOLO CABEZA
+-- =========================
+local function GetHead(model)
+    local h = model:FindFirstChild("Head")
+    if h and h:IsA("BasePart") then
+        return h
+    end
+end
+
+-- =========================
+-- TARGET DESDE MIRA (INSTANTÁNEO)
+-- =========================
+local function GetTargetFromCrosshair()
+    local center = Vector2.new(
+        Camera.ViewportSize.X / 2,
+        Camera.ViewportSize.Y / 2
+    )
+
+    local closest, shortest = nil, FOV
+
+    for _,plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character then
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            local head = hum and GetHead(plr.Character)
+            if hum and hum.Health > 0 and head then
+                local pos, vis = Camera:WorldToViewportPoint(head.Position)
+                if vis then
+                    local dist = (Vector2.new(pos.X,pos.Y) - center).Magnitude
+                    if dist < shortest then
+                        shortest = dist
+                        closest = head
+                    end
+                end
+            end
+        end
+    end
+
+    for _,m in ipairs(workspace:GetChildren()) do
+        if m:IsA("Model") and m ~= Char then
+            local hum = m:FindFirstChildOfClass("Humanoid")
+            local head = hum and GetHead(m)
+            if hum and hum.Health > 0 and head then
+                local pos, vis = Camera:WorldToViewportPoint(head.Position)
+                if vis then
+                    local dist = (Vector2.new(pos.X,pos.Y) - center).Magnitude
+                    if dist < shortest then
+                        shortest = dist
+                        closest = head
+                    end
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+local LockedHead = nil
+
+-- =========================
+-- INPUT (ACTIVA INMEDIATO)
+-- =========================
+UIS.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == ToggleKey then
+        Enabled = not Enabled
+
+        if Enabled then
+            LockedHead = GetTargetFromCrosshair() -- INMEDIATO
+        else
+            LockedHead = nil
+        end
+    end
+end)
+
+-- =========================
+-- RENDER LOOP (SIN LAG)
+-- =========================
+RunService.RenderStepped:Connect(function()
+    local vp = Camera.ViewportSize
+    Circle.Position = Vector2.new(vp.X/2, vp.Y/2)
+    Circle.Radius = FOV
+
+    if Rainbow then
+        local h = (tick() * 0.2) % 1
+        Circle.Color = Color3.fromHSV(h,1,1)
+    else
+        Circle.Color = FOVColor -- 🔥 COLOR REAL APLICADO
+    end
+
+    if Enabled and LockedHead and LockedHead.Parent then
+        local camPos = Camera.CFrame.Position
+        Camera.CFrame = Camera.CFrame:Lerp(
+            CFrame.new(camPos, LockedHead.Position),
+            AimStrength
+        )
+    end
+end)
+
+-- =========================
+-- MENU
+-- =========================
+AimTab:CreateToggle({
+    Name = "Aimbot",
+    CurrentValue = false,
+    Callback = function(v)
+        Enabled = v
+        if v then
+            LockedHead = GetTargetFromCrosshair()
+        else
+            LockedHead = nil
+        end
+    end
+})
+
+AimTab:CreateSlider({
+    Name = "Fuerza del Lock",
+    Range = {0.6, 0.97},
+    Increment = 0.01,
+    CurrentValue = AimStrength,
+    Callback = function(v)
+        AimStrength = v
+    end
+})
+
+AimTab:CreateSlider({
+    Name = "FOV",
+    Range = {80, 400},
+    Increment = 5,
+    CurrentValue = FOV,
+    Callback = function(v)
+        FOV = v
+    end
+})
+
+AimTab:CreateKeybind({
+    Name = "Tecla Activar / Desactivar",
+    CurrentKeybind = ToggleKey,
+    HoldToInteract = false,
+    Callback = function(k)
+        ToggleKey = k
+    end
+})
+
+ColorTab:CreateColorPicker({
+    Name = "Color del FOV",
+    Color = FOVColor,
+    Callback = function(c)
+        FOVColor = c -- 🔥 AHORA SÍ FUNCIONA
+    end
+})
+
+ColorTab:CreateToggle({
+    Name = "RGB / Rainbow",
+    CurrentValue = false,
+    Callback = function(v)
+        Rainbow = v
+    end
+})
